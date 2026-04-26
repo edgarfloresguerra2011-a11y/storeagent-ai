@@ -1,0 +1,31 @@
+name = "StoreAgent AI"
+client_id = "{{ SHOPIFY_API_KEY }}"
+application_url = "{{ SHOPIFY_APP_URL }}"
+embedded = true
+
+[access_scopes]
+scopes = "read_products,write_products,read_orders,write_orders,read_inventory,write_inventory,read_price_rules,write_price_rules,read_discounts,write_discounts,read_analytics,read_customers,write_customers"
+
+[auth]
+redirect_urls = [
+  "{{ SHOPIFY_APP_URL }}/api/auth/callback",
+]
+
+[webhooks]
+api_version = "2025-01"
+
+  [[webhooks.subscriptions]]
+  topics = ["products/delete"]
+  uri = "/api/webhooks/products"
+
+  [[webhooks.subscriptions]]
+  topics = ["orders/create"]
+  uri = "/api/webhooks/orders"
+
+  [[webhooks.subscriptions]]
+  topics = ["app/uninstalled"]
+  uri = "/api/webhooks/app"
+
+[build]
+automatically_update_urls_on_dev = true
+dev_store_url = "{{ DEV_STORE_URL }}"

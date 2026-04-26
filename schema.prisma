@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id          String    @id
+  shop        String
+  state       String
+  isOnline    Boolean   @default(false)
+  scope       String?
+  expires     DateTime?
+  accessToken String
+  userId      BigInt?
+  firstName   String?
+  lastName    String?
+  email       String?
+  accountOwner Boolean  @default(false)
+  locale      String?
+  collaborator Boolean? @default(false)
+  emailVerified Boolean? @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  @@index([shop])
+}
+
+model Store {
+  id          String  @id @default(cuid())
+  shop        String  @unique
+  accessToken String
+  plan        String  @default("starter")
+  isActive    Boolean @default(true)
+  currency    String  @default("USD")
+  timezone    String  @default("UTC")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  products        Product[]
+  pricingRules    PricingRule[]
+  upsellRules     UpsellRule[]
+  importJobs      ImportJob[]
+  analytics       Analytics[]
+  providerConfigs ProviderConfig[]
+  @@index([shop])
+}
+
+model ProviderConfig {
+  id          String  @id @default(cuid())
+  storeId     String
+  provider    String
+  label       String
+  isActive    Boolean @default(true)
+  credentials Json
+  defaultMargin     Decimal @db.Decimal(5,2) @default(75)
+  defaultCurrency   String  @default("USD")
+  autoSync          Boolean @default(false)
+  syncIntervalHours Int     @default(24)
+  totalImported     Int     @default(0)
+  lastSyncAt        DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  store       Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  @@unique([storeId, provider, label])
+  @@index([storeId, isActive])
+}
+
+model Product {
+  id              String   @id @default(cuid())
+  storeId         String
+  shopifyId       String?
+  providerRef     String
+  provider        String
+  providerConfigId String?
+  title           String
+  titleSeo        String?
+  descriptionHtml String?  @db.Text
+  descriptionSeo  String?  @db.Text
+  metaTitle       String?
+  metaDescription String?
+  keywords        String[]
+  vendor          String?
+  productType     String?
+  tags            String[]
+  costPrice       Decimal  @db.Decimal(10,2)
+  sellingPrice    Decimal  @db.Decimal(10,2)
+  compareAtPrice  Decimal? @db.Decimal(10,2)
+  marginPercent   Decimal  @db.Decimal(5,2)
+  images          Json
+  variants        Json
+  seoScore        Int      @default(0)
+  status          String   @default("draft")
+  shopifyStatus   String?
+  salesCount      Int      @default(0)
+  viewsCount      Int      @default(0)
+  lastSyncAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  store           Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  @@unique([storeId, providerRef])
+  @@index([storeId, status])
+  @@index([storeId, provider])
+}
+
+model PricingRule {
+  id           String  @id @default(cuid())
+  storeId      String
+  name         String
+  scope        String  @default("global")
+  scopeValue   String?
+  strategy     String  @default("margin")
+  marginPct    Decimal @db.Decimal(5,2)
+  minMarginPct Decimal @db.Decimal(5,2) @default(20)
+  roundPsych   Boolean @default(true)
+  autoUpdate   Boolean @default(true)
+  isActive     Boolean @default(true)
+  priority     Int     @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  store        Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  @@index([storeId, isActive])
+}
+
+model UpsellRule {
+  id           String   @id @default(cuid())
+  storeId      String
+  productId    String?
+  type         String
+  title        String
+  offerText    String
+  discountPct  Decimal? @db.Decimal(5,2)
+  offerPrice   Decimal? @db.Decimal(10,2)
+  triggerType  String   @default("cart")
+  relatedProductIds String[]
+  impressions  Int      @default(0)
+  conversions  Int      @default(0)
+  revenue      Decimal  @default(0) @db.Decimal(10,2)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  @@index([storeId, type, isActive])
+}
+
+model ImportJob {
+  id          String   @id @default(cuid())
+  storeId     String
+  provider    String
+  status      String   @default("pending")
+  totalItems  Int      @default(0)
+  processed   Int      @default(0)
+  imported    Int      @default(0)
+  failed      Int      @default(0)
+  config      Json?
+  errors      Json?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  @@index([storeId, status])
+}
+
+model Analytics {
+  id          String   @id @default(cuid())
+  storeId     String
+  date        DateTime @db.Date
+  revenue     Decimal  @db.Decimal(12,2) @default(0)
+  orders      Int      @default(0)
+  sessions    Int      @default(0)
+  conversions Decimal  @db.Decimal(5,4) @default(0)
+  topProducts Json?
+  createdAt   DateTime @default(now())
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  @@unique([storeId, date])
+  @@index([storeId, date])
+}
